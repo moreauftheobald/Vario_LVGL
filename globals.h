@@ -124,30 +124,15 @@ void force_full_refresh(void) {
   vTaskDelay(pdMS_TO_TICKS(10));
 }
 
+// ============================================================================
+// MACROS DE DEBUG OPTIMISEES
+// ============================================================================
 #ifdef DEBUG_MODE
-void print_all_tasks_stack_usage() {
-  TaskStatus_t *pxTaskStatusArray;
-  volatile UBaseType_t uxArraySize, x;
-  uint32_t ulTotalRunTime;
-
-  uxArraySize = uxTaskGetNumberOfTasks();
-  pxTaskStatusArray = (TaskStatus_t *)malloc(uxArraySize * sizeof(TaskStatus_t));
-
-  if (pxTaskStatusArray != NULL) {
-    uxArraySize = uxTaskGetSystemState(pxTaskStatusArray, uxArraySize, &ulTotalRunTime);
-
-    Serial.println("=== Task Stack HighWaterMarks ===");
-    for (x = 0; x < uxArraySize; x++) {
-      Serial.printf(
-        "%-20s  Stack min free: %5u bytes | Priority: %2u | State: %d\n",
-        pxTaskStatusArray[x].pcTaskName,
-        pxTaskStatusArray[x].usStackHighWaterMark * 4,
-        pxTaskStatusArray[x].uxCurrentPriority,
-        pxTaskStatusArray[x].eCurrentState);
-    }
-    Serial.println("==============================");
-    free(pxTaskStatusArray);
-  }
-}
+  #define DEBUG_LOG(msg) Serial.println(msg)
+  #define DEBUG_LOGF(fmt, ...) Serial.printf(fmt, ##__VA_ARGS__)
+#else
+  #define DEBUG_LOG(msg) ((void)0)
+  #define DEBUG_LOGF(fmt, ...) ((void)0)
 #endif
+
 #endif

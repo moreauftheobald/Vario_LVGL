@@ -35,7 +35,6 @@ void setup() {
   Serial.setDebugOutput(true);
 #endif
 
-  // Delai initial stabilisation
   delay(100);
 
   // 1. Bus I2C + IO Extender
@@ -43,7 +42,7 @@ void setup() {
   delay(50);
 
   IO_EXTENSION_Init();
-  delay(100);  // Augmente de 10->100ms
+  delay(100);
 
   IO_EXTENSION_Output(IO_EXTENSION_IO_4, 1);
   delay(50);
@@ -51,20 +50,14 @@ void setup() {
   // 2. Params + SD Card
   params_init();
 
-#ifdef DEBUG_MODE
-  Serial.println("Initialisation SD...");
-#endif
+  DEBUG_LOG("Initialisation SD...");
   if (!sd_init()) {
-#ifdef DEBUG_MODE
-    Serial.println("SD Failed");
-#endif
+    DEBUG_LOG("SD Failed");
   }
 
-#ifdef DEBUG_MODE
-  Serial.println("Starting Vario...");
-  Serial.printf("Project: %s\n", VARIO_NAME);
-  Serial.printf("Version: %s\n", VARIO_VERSION);
-#endif
+  DEBUG_LOG("Starting Vario...");
+  DEBUG_LOGF("Project: %s\n", VARIO_NAME);
+  DEBUG_LOGF("Version: %s\n", VARIO_VERSION);
 
   // Delai avant capteurs I2C
   delay(100);
@@ -73,9 +66,7 @@ void setup() {
   sensors_i2c_start();
 
   if (!terrain.begin()) {
-#ifdef DEBUG_MODE
-    Serial.println("[TERRAIN] Init failed - no memory");
-#endif
+    DEBUG_LOG("[TERRAIN] Init failed - no memory");
   }
 
   // 4. Kalman
@@ -93,27 +84,21 @@ void setup() {
   // 6. Init LVGL
   esp_err_t ret = lvgl_port_init(panel_handle, tp_handle);
   if (ret != ESP_OK) {
-#ifdef DEBUG_MODE
-    Serial.println("LVGL init failed!");
-#endif
+    DEBUG_LOG("LVGL init failed!");
     while (1) vTaskDelay(pdMS_TO_TICKS(1000));
   }
 
 #ifdef TEST_MODE
   test_logger_start();
-#ifdef DEBUG_MODE
-  Serial.println("Test logger task started");
-#endif
+  DEBUG_LOG("Test logger task started");
 #endif
 
   flight_data_task_start();
 
-  // 7. Afficher splash (3s) -> puis ui_prestart_show()
+  // 7. Afficher splash puis ui_prestart_show()
   ui_splash_show();
 
-#ifdef DEBUG_MODE
-  Serial.println("Setup complete");
-#endif
+  DEBUG_LOG("Setup complete");
 }
 
 void loop() {

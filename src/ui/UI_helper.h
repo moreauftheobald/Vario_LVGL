@@ -42,7 +42,24 @@ static inline void ui_clear_standard_flags(lv_obj_t *obj) {
 }
 
 /**
- * @brief Clear flags standards (scrollable + clickable)
+ * @brief Crée un marqueur circulaire (utilisé pour les positions sur carte)
+ */
+static inline lv_obj_t *ui_create_circular_marker(lv_obj_t *parent, int size,
+                                                   uint32_t bg_color, uint32_t border_color) {
+  lv_obj_t *marker = lv_obj_create(parent);
+  lv_obj_set_size(marker, size, size);
+  lv_obj_center(marker);
+  lv_obj_set_style_radius(marker, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_color(marker, lv_color_hex(bg_color), 0);
+  lv_obj_set_style_border_width(marker, UI_BORDER_MEDIUM, 0);
+  lv_obj_set_style_border_color(marker, lv_color_hex(border_color), 0);
+  lv_obj_clear_flag(marker, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_clear_flag(marker, LV_OBJ_FLAG_CLICKABLE);
+  return marker;
+}
+
+/**
+ * @brief Crée un marqueur GPS avec icône
  */
 static inline lv_obj_t * ui_create_position_marker(lv_obj_t *parent) {
   lv_obj_t *position_marker = lv_label_create(parent);
@@ -235,18 +252,18 @@ static inline lv_obj_t *ui_create_h_separator(lv_obj_t *parent, lv_color_t color
 // CREATION ECRANS ET WIDGETS DE BASE
 // ============================================================================
 
-static inline void ui_cleanup_old_screen(lv_obj_t **screen_ptr) {
-  if (*screen_ptr != NULL && *screen_ptr != lv_scr_act()) {
-    lv_obj_del(*screen_ptr);
-    *screen_ptr = NULL;
+/**
+ * @brief Callback générique pour focus textarea - évite la duplication de code
+ */
+static void ui_textarea_focus_cb(lv_event_t *e) {
+  lv_obj_t *ta = (lv_obj_t *)lv_event_get_target(e);
 
-#ifdef DEBUG_MODE
-    Serial.println("[UI] Old screen deleted");
-    lv_mem_monitor_t mon;
-    lv_mem_monitor(&mon);
-    Serial.printf("[UI] LVGL Memory - Used: %d, Free: %d, Frag: %d%%\n",
-                  mon.used_cnt, mon.free_cnt, mon.frag_pct);
-#endif
+  if (ta_active != ta) {
+    ta_active = ta;
+    lv_keyboard_set_textarea(keyboard, ta);
+    lv_obj_clear_flag(keyboard, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(keyboard);
+    force_full_refresh();
   }
 }
 
