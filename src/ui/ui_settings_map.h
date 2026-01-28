@@ -77,20 +77,10 @@ static void refresh_map_preview(int zoom) {
 
   if (map_canvas_preview) {
     lv_obj_center(map_canvas_preview);
-
-    // Recréer marqueur position au centre
-    lv_obj_t *marker = lv_obj_create(map_container_preview);
-    lv_obj_set_size(marker, 16, 16);
-    lv_obj_center(marker);
-    lv_obj_set_style_radius(marker, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(marker, lv_color_hex(UI_COLOR_ERROR), 0);
-    lv_obj_set_style_border_width(marker, UI_BORDER_MEDIUM, 0);
-    lv_obj_set_style_border_color(marker, lv_color_hex(UI_COLOR_BORDER_PRIMARY), 0);
+    ui_create_circular_marker(map_container_preview, 16, UI_COLOR_ERROR, UI_COLOR_BORDER_PRIMARY);
   }
 
-#ifdef DEBUG_MODE
-  Serial.printf("[MAP_SETTINGS] Map preview refreshed with zoom %d\n", zoom);
-#endif
+  DEBUG_LOGF("[MAP_SETTINGS] Map preview refreshed with zoom %d\n", zoom);
 }
 
 // Helper pour lire un nom de serveur depuis PROGMEM
@@ -126,9 +116,7 @@ static void load_map_settings(lv_obj_t *slider_zoom, lv_obj_t *label_zoom_value,
   ui_load_slider_with_label(slider_track_points, label_track_value, params.map_track_points, "%d");
   ui_load_switch(switch_vario_colors, switch_indicator, params.map_vario_colors);
 
-#ifdef DEBUG_MODE
-  Serial.println("Map settings loaded from params");
-#endif
+  DEBUG_LOG("Map settings loaded from params");
 }
 
 static void save_map_settings(lv_obj_t *slider_zoom, lv_obj_t *dropdown_tile_server,
@@ -140,9 +128,7 @@ static void save_map_settings(lv_obj_t *slider_zoom, lv_obj_t *dropdown_tile_ser
 
   params_save_map();
 
-#ifdef DEBUG_MODE
-  Serial.println("Map settings saved to params");
-#endif
+  DEBUG_LOG("Map settings saved to params");
 }
 
 // Callback modifié pour le slider zoom
@@ -203,10 +189,7 @@ typedef struct {
 
 static void btn_save_map_cb(lv_event_t *e) {
   map_widgets_t *widgets = (map_widgets_t *)lv_event_get_user_data(e);
-
-#ifdef DEBUG_MODE
-  Serial.println("Save map settings clicked");
-#endif
+  DEBUG_LOG("Save map settings clicked");
   save_map_settings(widgets->slider_zoom, widgets->dropdown_tile_server,
                     widgets->slider_track_points, widgets->switch_vario_colors);
   ui_settings_show();
@@ -285,15 +268,7 @@ void ui_settings_map_init(void) {
 
   if (map_canvas_preview) {
     lv_obj_center(map_canvas_preview);
-
-    // Marqueur position rouge au centre
-    lv_obj_t *marker = lv_obj_create(map_container_preview);
-    lv_obj_set_size(marker, 16, 16);
-    lv_obj_center(marker);
-    lv_obj_set_style_radius(marker, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(marker, lv_color_hex(UI_COLOR_ERROR), 0);
-    lv_obj_set_style_border_width(marker, UI_BORDER_MEDIUM, 0);
-    lv_obj_set_style_border_color(marker, lv_color_hex(UI_COLOR_BORDER_PRIMARY), 0);
+    ui_create_circular_marker(map_container_preview, 16, UI_COLOR_ERROR, UI_COLOR_BORDER_PRIMARY);
   }
 
   // Bouton Save
@@ -312,9 +287,7 @@ void ui_settings_map_init(void) {
                     label_track_value, widgets.switch_vario_colors, NULL);
 
 
-#ifdef DEBUG_MODE
-  Serial.println("Map settings screen initialized with map preview");
-#endif
+  DEBUG_LOG("Map settings screen initialized with map preview");
 }
 
 void ui_settings_map_show(void) {

@@ -41,10 +41,8 @@ static void load_calibration(void) {
   calib_scale_x = params.touch_scale_x;
   calib_scale_y = params.touch_scale_y;
 
-#ifdef DEBUG_MODE
-  Serial.printf("Calibration loaded from params: offset_x=%.3f offset_y=%.3f scale_x=%.3f scale_y=%.3f\n",
-                calib_offset_x, calib_offset_y, calib_scale_x, calib_scale_y);
-#endif
+  DEBUG_LOGF("Calibration loaded from params: offset_x=%.3f offset_y=%.3f scale_x=%.3f scale_y=%.3f\n",
+              calib_offset_x, calib_offset_y, calib_scale_x, calib_scale_y);
 }
 
 static void save_calibration(void) {
@@ -55,22 +53,18 @@ static void save_calibration(void) {
 
   params_save_calibration();
 
-#ifdef DEBUG_MODE
-  Serial.printf("Calibration saved to params: offset_x=%.3f offset_y=%.3f scale_x=%.3f scale_y=%.3f\n",
-                calib_offset_x, calib_offset_y, calib_scale_x, calib_scale_y);
-#endif
+  DEBUG_LOGF("Calibration saved to params: offset_x=%.3f offset_y=%.3f scale_x=%.3f scale_y=%.3f\n",
+              calib_offset_x, calib_offset_y, calib_scale_x, calib_scale_y);
 }
 
 static void calculate_calibration(void) {
-#ifdef DEBUG_MODE
-  Serial.println("Calibration lineaire simple");
-  Serial.printf("Point 0: ecran(%d,%d) brut(%d,%d)\n",
-                calib_points[0].screen_x, calib_points[0].screen_y,
-                calib_points[0].raw_x, calib_points[0].raw_y);
-  Serial.printf("Point 1: ecran(%d,%d) brut(%d,%d)\n",
-                calib_points[1].screen_x, calib_points[1].screen_y,
-                calib_points[1].raw_x, calib_points[1].raw_y);
-#endif
+  DEBUG_LOG("Calibration lineaire simple");
+  DEBUG_LOGF("Point 0: ecran(%d,%d) brut(%d,%d)\n",
+             calib_points[0].screen_x, calib_points[0].screen_y,
+             calib_points[0].raw_x, calib_points[0].raw_y);
+  DEBUG_LOGF("Point 1: ecran(%d,%d) brut(%d,%d)\n",
+             calib_points[1].screen_x, calib_points[1].screen_y,
+             calib_points[1].raw_x, calib_points[1].raw_y);
 
   int16_t delta_raw_x = calib_points[1].raw_x - calib_points[0].raw_x;
   int16_t delta_raw_y = calib_points[1].raw_y - calib_points[0].raw_y;
@@ -86,10 +80,8 @@ static void calculate_calibration(void) {
   calib_offset_x = calib_points[0].screen_x - (calib_points[0].raw_x * calib_scale_x);
   calib_offset_y = calib_points[0].screen_y - (calib_points[0].raw_y * calib_scale_y);
 
-#ifdef DEBUG_MODE
-  Serial.printf("Calibration calculee: offset_x=%.3f offset_y=%.3f scale_x=%.3f scale_y=%.3f\n",
-                calib_offset_x, calib_offset_y, calib_scale_x, calib_scale_y);
-#endif
+  DEBUG_LOGF("Calibration calculee: offset_x=%.3f offset_y=%.3f scale_x=%.3f scale_y=%.3f\n",
+              calib_offset_x, calib_offset_y, calib_scale_x, calib_scale_y);
 }
 
 static void apply_calibration(int16_t raw_x, int16_t raw_y, int16_t *calib_x, int16_t *calib_y) {
@@ -120,9 +112,7 @@ static void screen_touch_cb(lv_event_t *e) {
 
     lv_indev_get_point(indev, &point);
 
-#ifdef DEBUG_MODE
-    Serial.printf("Touch detected at: (%d, %d)\n", point.x, point.y);
-#endif
+    DEBUG_LOGF("Touch detected at: (%d, %d)\n", point.x, point.y);
 
     // Mode test
     if (test_mode && test_point != NULL) {
@@ -130,10 +120,8 @@ static void screen_touch_cb(lv_event_t *e) {
       apply_calibration(point.x, point.y, &calib_x, &calib_y);
       lv_obj_set_pos(test_point, calib_x - 10, calib_y - 10);
 
-#ifdef DEBUG_MODE
-      Serial.printf("Test: brut(%d,%d) -> calibre(%d,%d)\n",
-                    point.x, point.y, calib_x, calib_y);
-#endif
+      DEBUG_LOGF("Test: brut(%d,%d) -> calibre(%d,%d)\n",
+                  point.x, point.y, calib_x, calib_y);
       return;
     }
 
@@ -144,22 +132,18 @@ static void screen_touch_cb(lv_event_t *e) {
     int16_t target_y = calib_points[current_point].screen_y;
     int16_t distance = abs(point.x - target_x) + abs(point.y - target_y);
 
-#ifdef DEBUG_MODE
-    Serial.printf("Distance from target: %d (threshold: 150)\n", distance);
-#endif
+    DEBUG_LOGF("Distance from target: %d (threshold: 150)\n", distance);
 
     if (distance < 150) {
       calib_points[current_point].raw_x = point.x;
       calib_points[current_point].raw_y = point.y;
 
-#ifdef DEBUG_MODE
-      Serial.printf("Point %d captured: ecran(%d,%d) brut(%d,%d)\n",
-                    current_point,
-                    calib_points[current_point].screen_x,
-                    calib_points[current_point].screen_y,
-                    calib_points[current_point].raw_x,
-                    calib_points[current_point].raw_y);
-#endif
+      DEBUG_LOGF("Point %d captured: ecran(%d,%d) brut(%d,%d)\n",
+                  current_point,
+                  calib_points[current_point].screen_x,
+                  calib_points[current_point].screen_y,
+                  calib_points[current_point].raw_x,
+                  calib_points[current_point].raw_y);
 
       current_point++;
 
@@ -181,9 +165,7 @@ static void screen_touch_cb(lv_event_t *e) {
         lv_obj_add_event_cb(btn_test, btn_test_calib_cb, LV_EVENT_CLICKED, NULL);
       }
     } else {
-#ifdef DEBUG_MODE
-      Serial.println("Touch too far from target, ignored");
-#endif
+      DEBUG_LOG("Touch too far from target, ignored");
     }
   }
 }
@@ -211,9 +193,7 @@ static void btn_test_calib_cb(lv_event_t *e) {
 static void btn_save_calib_cb(lv_event_t *e) {
   if (calibration_done) {
     save_calibration();
-#ifdef DEBUG_MODE
-    Serial.println("Calibration sauvegardee");
-#endif
+    DEBUG_LOG("Calibration sauvegardee");
   }
   test_point = NULL;
   test_mode = false;
@@ -221,9 +201,7 @@ static void btn_save_calib_cb(lv_event_t *e) {
 }
 
 static void btn_cancel_calib_cb(lv_event_t *e) {
-#ifdef DEBUG_MODE
-  Serial.println("Calibration annulee");
-#endif
+  DEBUG_LOG("Calibration annulee");
   test_point = NULL;
   test_mode = false;
   ui_settings_show();
@@ -284,20 +262,11 @@ void ui_settings_screen_init(void) {
 
   update_target_position();
 
-  ui_button_pair_t buttons = ui_create_save_cancel_buttons(current_screen, txt->save, txt->cancel, nullptr, true, true, false, btn_save_calib_cb, btn_cancel_calib_cb, nullptr, NULL, NULL, NULL);
+  ui_create_save_cancel_buttons(current_screen, txt->save, txt->cancel, nullptr, true, true, false, btn_save_calib_cb, btn_cancel_calib_cb, nullptr, NULL, NULL, NULL);
 
-#ifdef DEBUG_MODE
-  Serial.println("Screen calibration initialized");
-  Serial.printf("Target position: (%d, %d)\n",
-                calib_points[0].screen_x, calib_points[0].screen_y);
-#endif
-}
-
-void get_touch_calibration(float *offset_x, float *offset_y, float *scale_x, float *scale_y) {
-  if (offset_x) *offset_x = calib_offset_x;
-  if (offset_y) *offset_y = calib_offset_y;
-  if (scale_x) *scale_x = calib_scale_x;
-  if (scale_y) *scale_y = calib_scale_y;
+  DEBUG_LOG("Screen calibration initialized");
+  DEBUG_LOGF("Target position: (%d, %d)\n",
+              calib_points[0].screen_x, calib_points[0].screen_y);
 }
 
 void ui_settings_screen_show(void) {

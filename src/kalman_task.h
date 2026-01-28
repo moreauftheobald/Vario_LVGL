@@ -26,16 +26,17 @@ typedef struct {
   bool initialized;
 } KalmanFilter_t;
 
-// Variables globales
+// Variables globales - volatile pour les variables partagées entre tasks
 static KalmanFilter_t kf;
 static kalman_data_t kalman_data;
 static SemaphoreHandle_t kalman_mutex = NULL;
-static float qnh_setting = 1013.25f;
-static float qfe_offset = 0.0f;  
-static float last_qnh = 1013.25f;
-static bool qnh_ready = false;
+static volatile float qnh_setting = 1013.25f;
+static volatile float qfe_offset = 0.0f;
+static volatile float last_qnh = 1013.25f;
+static volatile bool qnh_ready = false;
 static uint32_t startup_time = 0;
 static const uint32_t SENSOR_STABILIZATION_TIME = 3000;
+static const float DEFAULT_QNH = 1013.25f;
 
 // Buffer init
 static float init_buffer[INIT_SAMPLES];
@@ -46,42 +47,28 @@ void kalman_set_qnh_ready(float qnh_hpa) {
   qnh_setting = qnh_hpa;
   qnh_ready = true;
   last_qnh = qnh_hpa;
-  
-#ifdef DEBUG_MODE
-  Serial.printf("[KALMAN] QNH ready: %.2f hPa\n", qnh_hpa);
-#endif
+  DEBUG_LOGF("[KALMAN] QNH ready: %.2f hPa\n", qnh_hpa);
 }
 
 // Fonction pour forcer le demarrage avec QNH standard si timeout
 void kalman_force_start_standard_qnh() {
-  qnh_setting = 1013.25f;
+  qnh_setting = DEFAULT_QNH;
   qnh_ready = true;
-  last_qnh = 1013.25f;
-  
-#ifdef DEBUG_MODE
-  Serial.println("[KALMAN] Forced start with standard QNH (1013.25 hPa)");
-#endif
+  last_qnh = DEFAULT_QNH;
+  DEBUG_LOG("[KALMAN] Forced start with standard QNH (1013.25 hPa)");
 }
 
 // METHOD 3: Appliquer un offset d'altitude direct
 void kalman_apply_altitude_offset(float offset_m) {
-#ifdef DEBUG_MODE
-  Serial.printf("[KALMAN] Applying altitude offset: %.1f m (before: %.1f m)\n", 
-                offset_m, kf.x[0]);
-#endif
-  
-  // Appliquer l'offset sur l'altitude uniquement
+  DEBUG_LOGF("[KALMAN] Applying altitude offset: %.1f m (before: %.1f m)\n", offset_m, kf.x[0]);
   kf.x[0] += offset_m;
-  
-#ifdef DEBUG_MODE
-  Serial.printf("[KALMAN] Altitude after offset: %.1f m\n", kf.x[0]);
-#endif
+  DEBUG_LOGF("[KALMAN] Altitude after offset: %.1f m\n", kf.x[0]);
 }
 
-// Conversion pression -> altitude
-static float pressure_to_altitude(float pressure_pa, float qnh_hpa) {
-  float pressure_hpa = pressure_pa / 100.0f;
-  return 44330.0f * (1.0f - pow(pressure_hpa / qnh_hpa, 0.1903f));
+// Conversion pression -> altitude (optimisée avec powf)
+static inline float pressure_to_altitude(float pressure_pa, float qnh_hpa) {
+  float pressure_hpa = pressure_pa * 0.01f;  // Division par constante optimisée
+  return 44330.0f * (1.0f - powf(pressure_hpa / qnh_hpa, 0.1903f));
 }
 
 // Reinitialisation Kalman lors changement QNH (pas utilisee avec les nouvelles methodes)
@@ -101,139 +88,104 @@ void kalman_reset_on_qnh_change(float new_altitude, float current_qnh) {
     }
 }
 
-// Init filtre
+// Init filtre (optimisé avec memset)
 static void kalman_init() {
-  kf.x[0] = 0.0f;
-  kf.x[1] = 0.0f;
-  kf.x[2] = 0.0f;
+  // Reset état et flags
+  memset(&kf.x, 0, sizeof(kf.x));
   kf.initialized = false;
   init_count = 0;
 
-  for (int i = 0; i < 3; i++) {
-    for (int j = 0; j < 3; j++) {
-      kf.P[i][j] = (i == j) ? 1.0f : 0.0f;
-    }
-  }
+  // Initialisation matrice P (identité) - optimisée
+  memset(&kf.P, 0, sizeof(kf.P));
+  kf.P[0][0] = 1.0f;
+  kf.P[1][1] = 1.0f;
+  kf.P[2][2] = 1.0f;
 
+  // Initialisation matrice Q (bruit processus) - optimisée
+  memset(&kf.Q, 0, sizeof(kf.Q));
   kf.Q[0][0] = 0.001f;
   kf.Q[1][1] = 0.01f;
   kf.Q[2][2] = 0.1f;
-  kf.Q[0][1] = kf.Q[1][0] = 0.0f;
-  kf.Q[0][2] = kf.Q[2][0] = 0.0f;
-  kf.Q[1][2] = kf.Q[2][1] = 0.0f;
 
-#ifdef DEBUG_MODE
-  Serial.println("[KALMAN] Filter initialized");
-#endif
+  DEBUG_LOG("[KALMAN] Filter initialized");
 }
 
-// Predict
+// Predict (optimisé - élimination de la copie intermédiaire)
 static void kalman_predict(float dt) {
+  const float dt2 = dt * dt;
+  const float half_dt2 = 0.5f * dt2;
+
+  // Prédiction de l'état
   float x_pred[3];
-  x_pred[0] = kf.x[0] + kf.x[1] * dt + 0.5f * kf.x[2] * dt * dt;
+  x_pred[0] = kf.x[0] + kf.x[1] * dt + half_dt2 * kf.x[2];
   x_pred[1] = kf.x[1] + kf.x[2] * dt;
   x_pred[2] = kf.x[2];
 
-  float F[3][3] = {
-    {1.0f, dt, 0.5f * dt * dt},
+  // Matrice de transition F
+  const float F[3][3] = {
+    {1.0f, dt, half_dt2},
     {0.0f, 1.0f, dt},
     {0.0f, 0.0f, 1.0f}
   };
 
-  float P_pred[3][3] = {0};
+  // Calcul F * P
+  float FP[3][3];
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
+      FP[i][j] = 0.0f;
       for (int k = 0; k < 3; k++) {
-        P_pred[i][j] += F[i][k] * kf.P[k][j];
+        FP[i][j] += F[i][k] * kf.P[k][j];
       }
     }
   }
 
-  float temp[3][3] = {0};
+  // Calcul (F * P) * F^T + Q directement dans kf.P
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      temp[i][j] = P_pred[i][j];
-    }
-  }
-
-  for (int i = 0; i < 3; i++) {
-    for (int j = 0; j < 3; j++) {
-      P_pred[i][j] = 0;
+      float sum = kf.Q[i][j];
       for (int k = 0; k < 3; k++) {
-        P_pred[i][j] += temp[i][k] * F[j][k];
+        sum += FP[i][k] * F[j][k];  // F^T[k][j] = F[j][k]
       }
+      kf.P[i][j] = sum;
     }
   }
 
-  for (int i = 0; i < 3; i++) {
-    for (int j = 0; j < 3; j++) {
-      P_pred[i][j] += kf.Q[i][j];
-    }
-  }
-
-  for (int i = 0; i < 3; i++) {
-    kf.x[i] = x_pred[i];
-    for (int j = 0; j < 3; j++) {
-      kf.P[i][j] = P_pred[i][j];
-    }
-  }
+  // Mise à jour de l'état
+  memcpy(kf.x, x_pred, sizeof(x_pred));
 }
 
-// Update
+// Update (optimisé)
 static void kalman_update(float measurement, float variance, int measurement_type) {
-  float H[3] = {0};
-  if (measurement_type == 0 || measurement_type == 1) {
-    H[0] = 1.0f;
-  } else if (measurement_type == 2) {
-    H[2] = 1.0f;
-  }
+  // H est un vecteur sparse - optimisation pour mesure altitude (type 0,1) ou accélération (type 2)
+  const int h_idx = (measurement_type == 2) ? 2 : 0;
 
-  float y = measurement;
+  // Innovation y = z - H*x (simplifié car H est sparse)
+  float y = measurement - kf.x[h_idx];
+
+  // S = H*P*H^T + R (simplifié car H est sparse)
+  float S = variance + kf.P[h_idx][h_idx];
+
+  // Gain de Kalman K = P*H^T / S (simplifié car H est sparse)
+  const float inv_S = 1.0f / S;
   for (int i = 0; i < 3; i++) {
-    y -= H[i] * kf.x[i];
+    kf.K[i] = kf.P[i][h_idx] * inv_S;
   }
 
-  float S = variance;
-  for (int i = 0; i < 3; i++) {
-    for (int j = 0; j < 3; j++) {
-      S += H[i] * kf.P[i][j] * H[j];
-    }
-  }
-
-  for (int i = 0; i < 3; i++) {
-    kf.K[i] = 0.0f;
-    for (int j = 0; j < 3; j++) {
-      kf.K[i] += kf.P[i][j] * H[j];
-    }
-    kf.K[i] /= S;
-  }
-
+  // Mise à jour de l'état x = x + K*y
   for (int i = 0; i < 3; i++) {
     kf.x[i] += kf.K[i] * y;
   }
 
-  float I_KH[3][3];
+  // Mise à jour de la covariance P = (I - K*H) * P
+  // Optimisé: I_KH[i][j] = delta(i,j) - K[i]*H[j], où H[j]=1 seulement pour j=h_idx
+  float P_new[3][3];
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      I_KH[i][j] = (i == j) ? 1.0f : 0.0f;
-      I_KH[i][j] -= kf.K[i] * H[j];
+      P_new[i][j] = kf.P[i][j] - kf.K[i] * kf.P[h_idx][j];
     }
   }
 
-  float P_new[3][3] = {0};
-  for (int i = 0; i < 3; i++) {
-    for (int j = 0; j < 3; j++) {
-      for (int k = 0; k < 3; k++) {
-        P_new[i][j] += I_KH[i][k] * kf.P[k][j];
-      }
-    }
-  }
-
-  for (int i = 0; i < 3; i++) {
-    for (int j = 0; j < 3; j++) {
-      kf.P[i][j] = P_new[i][j];
-    }
-  }
+  memcpy(kf.P, P_new, sizeof(P_new));
 }
 
 // Rotation quaternion -> acceleration monde

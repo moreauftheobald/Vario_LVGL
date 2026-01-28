@@ -29,9 +29,7 @@ static void load_pilot_data(pilot_widgets_t *widgets) {
   if (widgets->ta_phone)
     lv_textarea_set_text(widgets->ta_phone, psram_str_get(params.pilot_phone));
 
-#ifdef DEBUG_MODE
-  Serial.println("Pilot data loaded from params");
-#endif
+  DEBUG_LOG("Pilot data loaded from params");
 }
 
 static void save_pilot_data(pilot_widgets_t *widgets) {
@@ -43,23 +41,10 @@ static void save_pilot_data(pilot_widgets_t *widgets) {
 
   params_save_pilot();
 
-#ifdef DEBUG_MODE
-  Serial.println("Pilot data saved to params");
-#endif
+  DEBUG_LOG("Pilot data saved to params");
 }
 
-// Callbacks clavier
-static void ta_pilot_event_cb(lv_event_t *e) {
-  lv_obj_t *ta = (lv_obj_t *)lv_event_get_target(e);
-
-  if (ta_active != ta) {
-    ta_active = ta;
-    lv_keyboard_set_textarea(keyboard, ta);
-    lv_obj_clear_flag(keyboard, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_move_foreground(keyboard);
-    force_full_refresh();
-  }
-}
+// Utilise ui_textarea_focus_cb de UI_helper.h
 
 static void btn_save_pilot_cb(lv_event_t *e) {
   pilot_widgets_t *widgets = (pilot_widgets_t *)lv_event_get_user_data(e);
@@ -91,22 +76,22 @@ void ui_settings_pilot_init(void) {
   // Nom
   lv_obj_t *name_row = ui_create_form_row(main_left, txt->pilot_name, UI_HEADER_LINE_W, lv_color_hex(UI_COLOR_PRIMARY));
   widgets.ta_name = ui_create_textarea(name_row, UI_TEXTAREA_W, UI_TEXTAREA_H, 32, true);
-  lv_obj_add_event_cb(widgets.ta_name, ta_pilot_event_cb, LV_EVENT_FOCUSED, NULL);
+  lv_obj_add_event_cb(widgets.ta_name, ui_textarea_focus_cb, LV_EVENT_FOCUSED, NULL);
   
   // Prenom
   lv_obj_t *firstname_row = ui_create_form_row(main_left, txt->pilot_firstname, UI_HEADER_LINE_W, lv_color_hex(UI_COLOR_PRIMARY));
   widgets.ta_firstname = ui_create_textarea(firstname_row, UI_TEXTAREA_W, UI_TEXTAREA_H, 32, true);
-  lv_obj_add_event_cb(widgets.ta_firstname, ta_pilot_event_cb, LV_EVENT_FOCUSED, NULL);
+  lv_obj_add_event_cb(widgets.ta_firstname, ui_textarea_focus_cb, LV_EVENT_FOCUSED, NULL);
 
   // Voile
   lv_obj_t *wing_row = ui_create_form_row(main_left, txt->pilot_wing, UI_HEADER_LINE_W, lv_color_hex(UI_COLOR_PRIMARY));
   widgets.ta_wing = ui_create_textarea(wing_row, UI_TEXTAREA_W, UI_TEXTAREA_H, 32, true);
-  lv_obj_add_event_cb(widgets.ta_wing, ta_pilot_event_cb, LV_EVENT_FOCUSED, NULL);
+  lv_obj_add_event_cb(widgets.ta_wing, ui_textarea_focus_cb, LV_EVENT_FOCUSED, NULL);
 
   // Telephone
   lv_obj_t *phone_row = ui_create_form_row(main_left, txt->pilot_phone, UI_HEADER_LINE_W, lv_color_hex(UI_COLOR_PRIMARY));
   widgets.ta_phone = ui_create_textarea(phone_row, UI_TEXTAREA_W, UI_TEXTAREA_H, 32, true);
-  lv_obj_add_event_cb(widgets.ta_phone, ta_pilot_event_cb, LV_EVENT_FOCUSED, NULL);
+  lv_obj_add_event_cb(widgets.ta_phone, ui_textarea_focus_cb, LV_EVENT_FOCUSED, NULL);
 
   // Clavier
   if (!keyboard) {
@@ -127,9 +112,7 @@ void ui_settings_pilot_init(void) {
   // Charger les donnees
   load_pilot_data(&widgets);
 
-#ifdef DEBUG_MODE
-  Serial.println("Pilot settings screen initialized");
-#endif
+  DEBUG_LOG("Pilot settings screen initialized");
 }
 
 void ui_settings_pilot_show(void) {
